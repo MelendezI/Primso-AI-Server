@@ -1,0 +1,19 @@
+[experiment]
+id = "DD-EXP-002"
+version = "1.0.0"
+status = "experimental"
+
+[censoring]
+upper_limit = 250
+minimum_hidden_readings = 3
+maximum_hidden_readings = 24
+
+[context]
+window_sizes = [2, 3, 4, 7, 13]
+minimum_interval_seconds = 270
+maximum_interval_seconds = 330
+
+[integrity]
+modify_observations = false
+persist_estimates = false
+medical_use = false
