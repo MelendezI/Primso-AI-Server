@@ -1,0 +1,54 @@
+# Credentials and secrets
+.env
+.env.*
+*.env
+*.key
+*.pem
+*.pfx
+*.p12
+id_rsa*
+id_ed25519*
+secrets/
+credentials/
+
+# Allow configuration templates
+!*.env.example
+!.env.example
+
+# Private source data
+*.csv
+*.pdf
+*.xlsx
+data/
+imports/
+exports/
+backups/
+
+# Database backups
+*.dump
+*.backup
+*.sql.gz
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Runtime files
+logs/
+*.log
+
+# AI models
+models/
+*.gguf
+*.safetensors
+
+# Local audit reports
+audit-reports/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

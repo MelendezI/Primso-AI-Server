@@ -1,0 +1,64 @@
+services:
+
+  ollama:
+    image: ollama/ollama@sha256:265409e1d931028a8f7d5a32bcbafddd7bffbc6cc629d77efe9560adf692a5e7
+    container_name: ollama
+    restart: unless-stopped
+    environment:
+      - OLLAMA_CONTEXT_LENGTH=65536
+
+    ports:
+      - "11434:11434"
+
+    volumes:
+      - /srv/ai/ollama:/root/.ollama
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities:
+                - gpu
+
+
+  postgres:
+    image: postgres@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+    container_name: prismo-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: prismo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: prismo
+
+    volumes:
+      - /srv/ai/postgres:/var/lib/postgresql/data
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    networks:
+      - prismo-internal
+
+
+  qdrant:
+    image: qdrant/qdrant@sha256:b7b0444c4c351c970b98e90a6f89c2ee4287c65b44e52b4cb503fa5b2aa927ad
+    container_name: prismo-qdrant
+    restart: unless-stopped
+
+    volumes:
+      - /srv/ai/qdrant:/qdrant/storage
+
+    ports:
+      - "6333:6333"
+
+    networks:
+      - prismo-internal
+
+
+networks:
+  prismo-internal:
+    name: prismo-internal
+
