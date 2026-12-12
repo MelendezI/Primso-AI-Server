@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 
 import argparse
+import hashlib
+import json
+from datetime import datetime, timedelta, timezone
+from psycopg.types.json import Jsonb
 import os
 from zoneinfo import ZoneInfo
 
@@ -10,6 +14,14 @@ from analytics_config import load_config
 
 CONFIG = load_config()
 RANGES = CONFIG["glucose_ranges"]
+
+CONFIG_HASH = hashlib.sha256(
+    json.dumps(
+        CONFIG,
+        sort_keys=True,
+        separators=(",", ":")
+    ).encode("utf-8")
+).hexdigest()
 
 
 ENV_FILE = "/opt/prismo-health/config/health-analytics.env"
@@ -123,6 +135,117 @@ ORDER BY metric_date;
 """
 
 
+SAVE_QUERY = """
+INSERT INTO analytics.daily_glucose_metrics (
+    metric_date,
+    reading_count,
+    numeric_reading_count,
+    high_state_count,
+    low_state_count,
+    mean_glucose,
+    median_glucose,
+    min_glucose,
+    max_glucose,
+    stddev_glucose,
+    observed_in_range_pct,
+    observed_above_range_pct,
+    observed_below_range_pct,
+    methodology_id,
+    methodology_version,
+    config_sha256,
+    calculation_config,
+    reporting_timezone,
+    source_timezone_verified,
+    expected_reading_count,
+    observation_coverage_pct,
+    validation_status
+)
+VALUES (
+    %s, %s, %s, %s, %s, %s, %s,
+    %s, %s, %s, %s, %s, %s, %s,
+    %s, %s, %s, %s, %s, %s, %s, %s
+)
+ON CONFLICT (
+    metric_date,
+    methodology_id,
+    methodology_version,
+    config_sha256,
+    reporting_timezone
+)
+DO UPDATE SET
+    reading_count = EXCLUDED.reading_count,
+    numeric_reading_count = EXCLUDED.numeric_reading_count,
+    high_state_count = EXCLUDED.high_state_count,
+    low_state_count = EXCLUDED.low_state_count,
+    mean_glucose = EXCLUDED.mean_glucose,
+    median_glucose = EXCLUDED.median_glucose,
+    min_glucose = EXCLUDED.min_glucose,
+    max_glucose = EXCLUDED.max_glucose,
+    stddev_glucose = EXCLUDED.stddev_glucose,
+    observed_in_range_pct = EXCLUDED.observed_in_range_pct,
+    observed_above_range_pct = EXCLUDED.observed_above_range_pct,
+    observed_below_range_pct = EXCLUDED.observed_below_range_pct,
+    expected_reading_count = EXCLUDED.expected_reading_count,
+    observation_coverage_pct = EXCLUDED.observation_coverage_pct,
+    source_timezone_verified = EXCLUDED.source_timezone_verified,
+    validation_status = EXCLUDED.validation_status,
+    calculated_at = NOW()
+WHERE analytics.daily_glucose_metrics.validation_status = 'experimental';
+"""
+
+
+def expected_readings(day, timezone_name):
+
+    zone = ZoneInfo(timezone_name)
+
+    start = datetime.combine(
+        day, datetime.min.time(), tzinfo=zone
+    )
+
+    end = datetime.combine(
+        day + timedelta(days=1),
+        datetime.min.time(),
+        tzinfo=zone
+    )
+
+    duration = (
+        end.astimezone(timezone.utc)
+        - start.astimezone(timezone.utc)
+    ).total_seconds()
+
+    return int(duration / 300)
+
+
+def save_results(cur, rows, timezone_name):
+
+    saved = 0
+
+    for row in rows:
+
+        expected = expected_readings(row[0], timezone_name)
+
+        coverage = round(
+            100 * row[1] / expected, 2
+        )
+
+        values = tuple(row) + (
+            CONFIG["methodology"]["id"],
+            CONFIG["methodology"]["version"],
+            CONFIG_HASH,
+            Jsonb(CONFIG),
+            timezone_name,
+            False,
+            expected,
+            coverage,
+            "experimental"
+        )
+
+        cur.execute(SAVE_QUERY, values)
+        saved += cur.rowcount
+
+    return saved
+
+
 def main():
 
     parser = argparse.ArgumentParser(
@@ -135,6 +258,12 @@ def main():
         help="Timezone used to group daily observations"
     )
 
+    parser.add_argument(
+        "--save",
+        action="store_true",
+        help="Save experimental analytical results"
+    )
+
     args = parser.parse_args()
 
     ZoneInfo(args.timezone)
@@ -142,7 +271,12 @@ def main():
     print("=" * 65)
     print("PRISMO HEALTH - DAILY GLUCOSE ANALYTICS")
     print("=" * 65)
-    print("Mode: Read-only preview")
+    print(
+        "Mode: Save experimental results"
+        if args.save else
+        "Mode: Read-only preview"
+    )
+    print(f"Configuration SHA256: {CONFIG_HASH}")
     print(f"Methodology: {CONFIG['methodology']['id']}")
     print(f"Methodology version: {CONFIG['methodology']['version']}")
     print(f"Methodology status: {CONFIG['methodology']['status']}")
@@ -153,7 +287,7 @@ def main():
 
     with connect() as conn:
 
-        conn.read_only = True
+        conn.read_only = not args.save
 
         with conn.cursor() as cur:
 
@@ -164,8 +298,14 @@ def main():
             })
 
             rows = cur.fetchall()
-
             headers = [column.name for column in cur.description]
+
+            saved = 0
+
+            if args.save:
+                saved = save_results(
+                    cur, rows, args.timezone
+                )
 
             print()
             print(" | ".join(headers))
@@ -183,7 +323,11 @@ def main():
     print(f"Numeric observations: {sum(row[2] for row in rows)}")
     print(f"High states: {sum(row[3] for row in rows)}")
     print(f"Low states: {sum(row[4] for row in rows)}")
-    print("Database changes: None")
+    print(
+        f"Daily metrics inserted or updated: {saved}"
+        if args.save else
+        "Database changes: None"
+    )
 
 
 if __name__ == "__main__":
