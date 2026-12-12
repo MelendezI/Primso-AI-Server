@@ -3,6 +3,29 @@
 All significant infrastructure, software and architectural
 changes should be documented here.
 
+## v0.2.0 - Prismo Audit
+
+### Added
+
+- Read-only system inventory utility.
+- Hardware, GPU and storage inspection.
+- Docker and AI model inventory.
+- Health database inventory and aggregate record counts.
+- Git development status reporting.
+- Global prismo-audit command.
+- Audit usage and security documentation.
+
+### Verified
+
+- Audit successfully executed on Prismo.
+- Database counts match the manual foundation audit.
+- No additional software dependencies required.
+
+### Limitations
+
+- Backup integrity and comprehensive health checks remain unimplemented.
+- Reports contain internal infrastructure information.
+
 ## v0.1.0 - Foundation
 
 Baseline date: 2026-12-11
