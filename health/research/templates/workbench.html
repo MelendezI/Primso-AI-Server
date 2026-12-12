@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prismo — Dark Data Workbench</title>
+<style>
+* { box-sizing: border-box; }
+body {
+    background: #090c14;
+    color: #e5e7eb;
+    font-family: system-ui, sans-serif;
+    max-width: 1500px;
+    margin: auto;
+    padding: 25px;
+}
+h1 { color: #c084fc; margin-bottom: 4px; }
+.muted { color: #9ca3af; }
+.panel {
+    background: #141925;
+    border: 1px solid #303747;
+    border-radius: 10px;
+    padding: 20px;
+    margin: 15px 0;
+}
+.layout {
+    display: grid;
+    grid-template-columns: 320px minmax(0,1fr);
+    gap: 18px;
+}
+label {
+    display: block;
+    margin: 14px 0 6px;
+}
+input, select, textarea, button {
+    font: inherit;
+    color: #e5e7eb;
+    background: #202636;
+    border: 1px solid #404859;
+    border-radius: 6px;
+    padding: 9px;
+}
+select, textarea, input[type=range] { width: 100%; }
+input[type=range] { accent-color: #c084fc; }
+button { cursor: pointer; margin: 5px 0; }
+button:hover { background: #35304a; }
+svg { width: 100%; display: block; }
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(140px,1fr));
+    gap: 12px;
+}
+.metric {
+    background: #202636;
+    padding: 15px;
+    border-radius: 8px;
+}
+.metric strong {
+    display: block;
+    font-size: 24px;
+    margin-top: 8px;
+}
+.warning {
+    background: #30231b;
+    color: #fbbf80;
+    padding: 14px;
+    border-radius: 8px;
+}
+textarea { min-height: 120px; }
+@media(max-width:850px) {
+    .layout { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<h1>PRISMO // DARK DATA</h1>
+<p class="muted">DD-VIZ-002 — Interactive Research Workbench</p>
+
+<div class="warning">
+Experimental artificial censoring research.
+Not for treatment decisions or insulin dosing.
+Source timezone remains unverified.
+</div>
+
+<div class="layout">
+
+<aside class="panel">
+<h2>Model controls</h2>
+
+<label for="case">Research case</label>
+<select id="case"></select>
+
+<label for="model">Model preset</label>
+<select id="model"></select>
+
+<label for="context">Context observations per side</label>
+<select id="context">
+<option value="2">2 — Approximately 5 minutes</option>
+<option value="3">3 — Approximately 10 minutes</option>
+</select>
+
+<label for="entry">
+Entry slope multiplier: <span id="entryValue">1.00</span>
+</label>
+<input id="entry" type="range" min="0" max="2.5"
+step="0.05" value="1">
+
+<label for="exit">
+Exit slope multiplier: <span id="exitValue">1.00</span>
+</label>
+<input id="exit" type="range" min="0" max="2.5"
+step="0.05" value="1">
+
+<label for="plateau">
+Plateau factor: <span id="plateauValue">0.00</span>
+</label>
+<input id="plateau" type="range" min="0" max="1"
+step="0.05" value="0">
+
+<label>
+<input id="reference" type="checkbox" checked>
+Show original observations
+</label>
+
+<button id="reset">Reset model parameters</button>
+</aside>
+
+<main class="panel">
+
+<h2 id="caseTitle">Research case</h2>
+<p id="caseInfo" class="muted"></p>
+
+<div id="graph"></div>
+
+<p>
+<span style="color:white">● Recorded</span>
+&nbsp;
+<span style="color:#f59e0b">━ Artificial ceiling</span>
+&nbsp;
+<span style="color:#c084fc">┄ Reconstruction</span>
+</p>
+
+<div class="metrics" id="metrics"></div>
+
+</main>
+</div>
+
+<section class="panel">
+<h2>Research annotations</h2>
+
+<label for="rating">Trajectory assessment</label>
+<select id="rating">
+<option>Not reviewed</option>
+<option>Close overall reconstruction</option>
+<option>Peak underestimated</option>
+<option>Peak overestimated</option>
+<option>Peak too early</option>
+<option>Peak too late</option>
+<option>Insufficient plateau</option>
+<option>Multiple discrepancies</option>
+</select>
+
+<label for="notes">Research notes</label>
+<textarea id="notes"
+placeholder="Describe your observations..."></textarea>
+
+<button id="export">Export research annotation</button>
+</section>
+
+<script id="workbench-data" type="application/json">
+__WORKBENCH_DATA__
+</script>
+
+<script>
+"use strict";
+
+const data = JSON.parse(
+    document.getElementById("workbench-data").textContent
+);
+
+const $ = id => document.getElementById(id);
+const ceiling = data.ceiling;
+
+const caseSelect = $("case");
+const modelSelect = $("model");
+
+for (const c of data.cases) {
+    caseSelect.add(new Option(
+        `Case ${c.case_number} — ${c.hidden_count} hidden readings`,
+        c.case_number
+    ));
+}
+
+for (const name of Object.keys(data.models)) {
+    modelSelect.add(new Option(name, name));
+}
+
+function currentCase() {
+    return data.cases.find(
+        c => c.case_number === Number(caseSelect.value)
+    );
+}
+
+function parameters() {
+    return {
+        context: Number($("context").value),
+        entry_multiplier: Number($("entry").value),
+        exit_multiplier: Number($("exit").value),
+        plateau_factor: Number($("plateau").value)
+    };
+}
+
+function applyPreset() {
+    const preset = data.models[modelSelect.value];
+
+    $("entry").value = preset.entry_multiplier;
+    $("exit").value = preset.exit_multiplier;
+    $("plateau").value = preset.plateau_factor;
+
+    render();
+}
+
+function slope(first, last) {
+    return (last.glucose - first.glucose) /
+           (last.minutes - first.minutes);
+}
+
+function reconstruct(before, after, times, p) {
+
+    before = before.slice(-p.context);
+    after = after.slice(0, p.context);
+
+    const left = before.at(-1);
+    const right = after[0];
+
+    const duration = right.minutes - left.minutes;
+
+    const entry = slope(before[0], left)
+                  * p.entry_multiplier;
+
+    const exit = slope(right, after.at(-1))
+                 * p.exit_multiplier;
+
+    let predicted = times.map(minutes => {
+
+        const t = (minutes-left.minutes) / duration;
+
+        const h00 = 2*t**3 - 3*t**2 + 1;
+        const h10 = t**3 - 2*t**2 + t;
+        const h01 = -2*t**3 + 3*t**2;
+        const h11 = t**3 - t**2;
+
+        return Math.max(ceiling,
+            h00 * left.glucose
+            + h10 * duration * entry
+            + h01 * right.glucose
+            + h11 * duration * exit
+        );
+    });
+
+    const peak = Math.max(...predicted);
+    const amplitude = peak - ceiling;
+
+    if (amplitude > 0 && p.plateau_factor > 0) {
+
+        predicted = predicted.map(v =>
+            ceiling + amplitude *
+            ((v-ceiling)/amplitude) **
+            (1-0.75*p.plateau_factor)
+        );
+    }
+
+    return predicted;
+}
+
+function evaluate(actual, predicted) {
+
+    const errors = predicted.map(
+        (v,i) => v - actual[i]
+    );
+
+    const mean = values =>
+        values.reduce((a,b) => a+b,0) / values.length;
+
+    return {
+        actualPeak: Math.max(...actual),
+        predictedPeak: Math.max(...predicted),
+        mae: mean(errors.map(Math.abs)),
+        rmse: Math.sqrt(mean(errors.map(v=>v*v))),
+        bias: mean(errors),
+        peakError: Math.max(...predicted)
+                 - Math.max(...actual)
+    };
+}
+
+function render() {
+
+    const c = currentCase();
+    const p = parameters();
+
+    $("entryValue").textContent =
+        p.entry_multiplier.toFixed(2);
+
+    $("exitValue").textContent =
+        p.exit_multiplier.toFixed(2);
+
+    $("plateauValue").textContent =
+        p.plateau_factor.toFixed(2);
+
+    $("caseTitle").textContent =
+        `Research case ${c.case_number}`;
+
+    $("caseInfo").textContent =
+        `${c.case_key} | ${c.hidden_count} hidden observations`;
+
+    const times = c.reference_hidden.map(r=>r.minutes);
+
+    const predicted = reconstruct(
+        c.before, c.after, times, p
+    );
+
+    const actual = c.reference_hidden.map(r=>r.glucose);
+
+    const rows = [
+        ...c.before,
+        ...c.reference_hidden,
+        ...c.after
+    ];
+
+    const masked = [
+        ...c.before.map(r=>r.glucose),
+        ...times.map(()=>ceiling),
+        ...c.after.map(r=>r.glucose)
+    ];
+
+    const visible = $("reference").checked;
+
+    const all = [
+        ...masked,
+        ...predicted,
+        ...(visible ? actual : [])
+    ];
+
+    const low = Math.floor(Math.min(...all)/25)*25-25;
+    const high = Math.ceil(Math.max(...all)/25)*25+25;
+
+    const duration = rows.at(-1).minutes;
+
+    const x = t => 65 + t/duration*900;
+    const y = v => 350-(v-low)/(high-low)*320;
+
+    const points = (ts,vs) =>
+        ts.map((t,i)=>`${x(t)},${y(vs[i])}`).join(" ");
+
+    const line = (ts,vs,color,dash="") =>
+        `<polyline points="${points(ts,vs)}"
+        stroke="${color}" stroke-width="3"
+        fill="none" stroke-dasharray="${dash}"/>`;
+
+    let svg = `<svg viewBox="0 0 1000 400">
+        <rect width="100%" height="100%" fill="#10141f"/>
+        <rect x="${x(times[0])}" y="30"
+        width="${x(times.at(-1))-x(times[0])}"
+        height="320" fill="#a855f7" opacity=".07"/>`;
+
+    for (let v=low;v<=high;v+=25) {
+        svg += `<line x1="65" x2="965"
+            y1="${y(v)}" y2="${y(v)}" stroke="#303747"/>
+            <text x="10" y="${y(v)+4}"
+            fill="#9ca3af" font-size="13">${v}</text>`;
+    }
+
+    const rowTimes = rows.map(r=>r.minutes);
+
+    svg += line(rowTimes,masked,"#f59e0b","5 5");
+
+    if (visible) {
+        svg += line(
+            rowTimes,
+            rows.map(r=>r.glucose),
+            "#ffffff"
+        );
+    }
+
+    const left = c.before.at(-1);
+    const right = c.after[0];
+
+    svg += line(
+        [left.minutes,...times,right.minutes],
+        [left.glucose,...predicted,right.glucose],
+        "#c084fc","8 4"
+    );
+
+    for (let t=0;t<=duration;t+=15) {
+        svg += `<text x="${x(t)}" y="380"
+        text-anchor="middle" fill="#9ca3af"
+        font-size="13">${t}m</text>`;
+    }
+
+    svg += "</svg>";
+
+    $("graph").innerHTML = svg;
+
+    const metrics = evaluate(actual,predicted);
+
+    const display = {
+        "Estimated peak": metrics.predictedPeak,
+        "Recorded peak": metrics.actualPeak,
+        "MAE": metrics.mae,
+        "RMSE": metrics.rmse,
+        "Peak error": metrics.peakError,
+        "Bias": metrics.bias
+    };
+
+    $("metrics").innerHTML = Object.entries(display)
+        .filter(([name]) =>
+            visible || name === "Estimated peak"
+        )
+        .map(([name,value]) =>
+            `<div class="metric">${name}
+            <strong>${value.toFixed(2)}</strong>
+            <small>mg/dL</small></div>`
+        ).join("");
+}
+
+function exportAnnotation() {
+
+    const c = currentCase();
+
+    const annotation = {
+        experiment: "DD-VIZ-002",
+        case_number: c.case_number,
+        case_key: c.case_key,
+        created_at: new Date().toISOString(),
+        preset: modelSelect.value,
+        parameters: parameters(),
+        assessment: $("rating").value,
+        notes: $("notes").value,
+        reference_visible: $("reference").checked,
+        status: "experimental",
+        medical_use: false
+    };
+
+    const blob = new Blob(
+        [JSON.stringify(annotation,null,2)],
+        {type:"application/json"}
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download =
+        `prismo-case-${c.case_number}-annotation.json`;
+
+    link.click();
+
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+for (const id of ["entry","exit","plateau"]) {
+    $(id).addEventListener("input",render);
+}
+
+for (const id of ["context","reference"]) {
+    $(id).addEventListener("change",render);
+}
+
+caseSelect.addEventListener("change",()=>{
+
+    $("notes").value = "";
+    $("rating").value = "Not reviewed";
+
+    render();
+});
+
+modelSelect.addEventListener("change",applyPreset);
+
+$("reset").addEventListener("click",applyPreset);
+
+$("export").addEventListener("click",exportAnnotation);
+
+$("context").value = "2";
+modelSelect.value = "standard";
+
+applyPreset();
+
+</script>
+</body>
+</html>
