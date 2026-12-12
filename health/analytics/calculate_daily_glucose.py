@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+
+import argparse
+import os
+from zoneinfo import ZoneInfo
+
+import psycopg
+from dotenv import load_dotenv
+
+
+ENV_FILE = "/opt/prismo-health/config/health-analytics.env"
+
+load_dotenv(ENV_FILE, override=True)
+
+
+def connect():
+    return psycopg.connect(
+        host=os.environ["PGHOST"],
+        port=os.environ["PGPORT"],
+        dbname=os.environ["PGDATABASE"],
+        user=os.environ["PGUSER"],
+        password=os.environ["PGPASSWORD"]
+    )
+
+
+DAILY_QUERY = """
+WITH observations AS (
+    SELECT
+        (recorded_at AT TIME ZONE %s)::date AS metric_date,
+        glucose_mg_dl,
+        range_status
+    FROM core.glucose_observations
+    WHERE observation_type = 'cgm'
+      AND quality_status = 'observed'
+      AND source_system = 'dexcom'
+),
+daily AS (
+    SELECT
+        metric_date,
+
+        COUNT(*) AS reading_count,
+
+        COUNT(glucose_mg_dl) AS numeric_reading_count,
+
+        COUNT(*) FILTER (
+            WHERE range_status = 'HIGH'
+        ) AS high_state_count,
+
+        COUNT(*) FILTER (
+            WHERE range_status = 'LOW'
+        ) AS low_state_count,
+
+        ROUND(AVG(glucose_mg_dl), 2) AS mean_glucose,
+
+        ROUND(
+            PERCENTILE_CONT(0.5)
+            WITHIN GROUP (
+                ORDER BY glucose_mg_dl
+            )::numeric,
+            2
+        ) AS median_glucose,
+
+        MIN(glucose_mg_dl) AS min_glucose,
+        MAX(glucose_mg_dl) AS max_glucose,
+
+        ROUND(
+            STDDEV_POP(glucose_mg_dl), 2
+        ) AS stddev_glucose,
+
+        COUNT(*) FILTER (
+            WHERE glucose_mg_dl BETWEEN 70 AND 180
+        ) AS in_range,
+
+        COUNT(*) FILTER (
+            WHERE glucose_mg_dl > 180
+               OR range_status = 'HIGH'
+        ) AS above_range,
+
+        COUNT(*) FILTER (
+            WHERE glucose_mg_dl < 70
+               OR range_status = 'LOW'
+        ) AS below_range
+
+    FROM observations
+    GROUP BY metric_date
+)
+SELECT
+    metric_date,
+    reading_count,
+    numeric_reading_count,
+    high_state_count,
+    low_state_count,
+    mean_glucose,
+    median_glucose,
+    min_glucose,
+    max_glucose,
+    stddev_glucose,
+
+    ROUND(
+        100.0 * in_range /
+        NULLIF(in_range + above_range + below_range, 0),
+        2
+    ) AS in_range_pct,
+
+    ROUND(
+        100.0 * above_range /
+        NULLIF(in_range + above_range + below_range, 0),
+        2
+    ) AS above_range_pct,
+
+    ROUND(
+        100.0 * below_range /
+        NULLIF(in_range + above_range + below_range, 0),
+        2
+    ) AS below_range_pct
+
+FROM daily
+ORDER BY metric_date;
+"""
+
+
+def main():
+
+    parser = argparse.ArgumentParser(
+        description="Prismo daily glucose analytics preview"
+    )
+
+    parser.add_argument(
+        "--timezone",
+        default="UTC",
+        help="Timezone used to group daily observations"
+    )
+
+    args = parser.parse_args()
+
+    ZoneInfo(args.timezone)
+
+    print("=" * 65)
+    print("PRISMO HEALTH - DAILY GLUCOSE ANALYTICS")
+    print("=" * 65)
+    print("Mode: Read-only preview")
+    print(f"Reporting timezone: {args.timezone}")
+    print("WARNING: Source timezone remains unverified.")
+    print("Range percentages represent observed readings, not elapsed time.")
+
+    with connect() as conn:
+
+        conn.read_only = True
+
+        with conn.cursor() as cur:
+
+            cur.execute(DAILY_QUERY, (args.timezone,))
+
+            rows = cur.fetchall()
+
+            headers = [column.name for column in cur.description]
+
+            print()
+            print(" | ".join(headers))
+            print("-" * 100)
+
+            for row in rows:
+                print(" | ".join(
+                    str(value) if value is not None else "N/A"
+                    for value in row
+                ))
+
+    print()
+    print(f"Days calculated: {len(rows)}")
+    print(f"Observations processed: {sum(row[1] for row in rows)}")
+    print(f"Numeric observations: {sum(row[2] for row in rows)}")
+    print(f"High states: {sum(row[3] for row in rows)}")
+    print(f"Low states: {sum(row[4] for row in rows)}")
+    print("Database changes: None")
+
+
+if __name__ == "__main__":
+    main()
