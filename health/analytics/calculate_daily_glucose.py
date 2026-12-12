@@ -6,6 +6,10 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 from dotenv import load_dotenv
+from analytics_config import load_config
+
+CONFIG = load_config()
+RANGES = CONFIG["glucose_ranges"]
 
 
 ENV_FILE = "/opt/prismo-health/config/health-analytics.env"
@@ -26,7 +30,7 @@ def connect():
 DAILY_QUERY = """
 WITH observations AS (
     SELECT
-        (recorded_at AT TIME ZONE %s)::date AS metric_date,
+        (recorded_at AT TIME ZONE %(timezone)s)::date AS metric_date,
         glucose_mg_dl,
         range_status
     FROM core.glucose_observations
@@ -68,16 +72,16 @@ daily AS (
         ) AS stddev_glucose,
 
         COUNT(*) FILTER (
-            WHERE glucose_mg_dl BETWEEN 70 AND 180
+            WHERE glucose_mg_dl BETWEEN %(target_min)s AND %(target_max)s
         ) AS in_range,
 
         COUNT(*) FILTER (
-            WHERE glucose_mg_dl > 180
+            WHERE glucose_mg_dl > %(target_max)s
                OR range_status = 'HIGH'
         ) AS above_range,
 
         COUNT(*) FILTER (
-            WHERE glucose_mg_dl < 70
+            WHERE glucose_mg_dl < %(target_min)s
                OR range_status = 'LOW'
         ) AS below_range
 
@@ -127,7 +131,7 @@ def main():
 
     parser.add_argument(
         "--timezone",
-        default="UTC",
+        default=CONFIG["reporting"]["preview_timezone"],
         help="Timezone used to group daily observations"
     )
 
@@ -139,6 +143,10 @@ def main():
     print("PRISMO HEALTH - DAILY GLUCOSE ANALYTICS")
     print("=" * 65)
     print("Mode: Read-only preview")
+    print(f"Methodology: {CONFIG['methodology']['id']}")
+    print(f"Methodology version: {CONFIG['methodology']['version']}")
+    print(f"Methodology status: {CONFIG['methodology']['status']}")
+    print(f"Target range: {RANGES['target_minimum']}–{RANGES['target_maximum']} mg/dL")
     print(f"Reporting timezone: {args.timezone}")
     print("WARNING: Source timezone remains unverified.")
     print("Range percentages represent observed readings, not elapsed time.")
@@ -149,7 +157,11 @@ def main():
 
         with conn.cursor() as cur:
 
-            cur.execute(DAILY_QUERY, (args.timezone,))
+            cur.execute(DAILY_QUERY, {
+                "timezone": args.timezone,
+                "target_min": RANGES["target_minimum"],
+                "target_max": RANGES["target_maximum"]
+            })
 
             rows = cur.fetchall()
 

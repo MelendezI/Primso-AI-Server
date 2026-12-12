@@ -1,0 +1,25 @@
+[methodology]
+id = "prismo-glucose-standard"
+version = "1.0.0"
+status = "experimental"
+
+[glucose_ranges]
+unit = "mg/dL"
+very_low_below = 54
+target_minimum = 70
+target_maximum = 180
+very_high_above = 250
+
+[statistics]
+standard_deviation = "population"
+numeric_statistics = "numeric_observations_only"
+range_percentages = "observed_readings"
+
+[data_quality]
+include_high_low_states = true
+estimate_missing_values = false
+require_verified_source_timezone = true
+
+[reporting]
+preferred_timezone = "America/New_York"
+preview_timezone = "UTC"
