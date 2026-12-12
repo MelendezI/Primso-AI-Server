@@ -1,0 +1,31 @@
+[experiment]
+id = "DD-EXP-004"
+version = "1.0.0"
+status = "experimental"
+
+[search]
+context_sizes = [2, 3]
+
+entry_multipliers = [
+    0.50, 0.75, 1.00, 1.25,
+    1.50, 1.75, 2.00
+]
+
+exit_multipliers = [
+    0.50, 0.75, 1.00, 1.25,
+    1.50, 1.75, 2.00
+]
+
+plateau_factors = [
+    0.00, 0.25, 0.50, 0.75, 1.00
+]
+
+[evaluation]
+development_fraction = 0.70
+ranking_metric = "mae"
+top_results = 10
+
+[integrity]
+modify_observations = false
+persist_estimates = false
+medical_use = false
