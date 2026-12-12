@@ -1,0 +1,14 @@
+[experiment]
+id = "DD-EXP-006"
+version = "1.0.0"
+status = "experimental"
+
+[analysis]
+ensemble_method = "median"
+compare_model_spread = true
+compare_peak_spread = true
+
+[integrity]
+modify_observations = false
+persist_estimates = false
+medical_use = false
