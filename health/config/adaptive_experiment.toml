@@ -1,0 +1,42 @@
+[experiment]
+id = "DD-EXP-003"
+version = "1.0.0"
+status = "experimental"
+
+[context]
+observations_per_side = 3
+
+[models.standard]
+entry_multiplier = 1.0
+exit_multiplier = 1.0
+plateau_factor = 0.0
+
+[models.damped]
+entry_multiplier = 0.65
+exit_multiplier = 0.65
+plateau_factor = 0.0
+
+[models.amplified]
+entry_multiplier = 1.35
+exit_multiplier = 1.35
+plateau_factor = 0.0
+
+[models.early]
+entry_multiplier = 1.5
+exit_multiplier = 0.6
+plateau_factor = 0.0
+
+[models.late]
+entry_multiplier = 0.6
+exit_multiplier = 1.5
+plateau_factor = 0.0
+
+[models.plateau]
+entry_multiplier = 1.0
+exit_multiplier = 1.0
+plateau_factor = 0.65
+
+[integrity]
+modify_observations = false
+persist_estimates = false
+medical_use = false
