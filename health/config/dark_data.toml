@@ -1,0 +1,21 @@
+[methodology]
+id = "dexcom-consecutive-observation-gap"
+version = "1.0.0"
+status = "experimental"
+
+[source]
+system = "dexcom"
+observation_type = "cgm"
+quality_status = "observed"
+
+[detection]
+expected_interval_seconds = 300
+minimum_gap_seconds = 450
+
+[boundaries]
+include_unbounded_intervals = false
+source_timezone_verified = false
+
+[evidence]
+infer_gap_reason = false
+estimate_glucose = false

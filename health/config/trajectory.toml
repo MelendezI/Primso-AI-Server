@@ -1,0 +1,23 @@
+[methodology]
+id = "prismo-glucose-trajectory"
+version = "1.0.0"
+status = "experimental"
+
+[source]
+system = "dexcom"
+observation_type = "cgm"
+quality_status = "observed"
+
+[sampling]
+expected_interval_seconds = 300
+minimum_valid_interval_seconds = 270
+maximum_valid_interval_seconds = 330
+
+[analysis]
+short_window_intervals = 3
+long_window_intervals = 6
+
+[integrity]
+allow_slopes_across_missing_data = false
+allow_slopes_across_censored_data = false
+estimate_missing_glucose = false
