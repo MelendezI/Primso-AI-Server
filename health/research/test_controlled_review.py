@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import json
+from research_memory import save_session
 import os
 import urllib.request
 
@@ -84,7 +85,17 @@ def main():
     print("\nAI INTERPRETATION")
     print("-" * 65, flush=True)
 
-    print(review(package))
+    interpretation = review(package)
+
+    print(interpretation)
+
+    destination = save_session(
+        MODEL,
+        package,
+        interpretation
+    )
+
+    print(f"\nResearch session saved: {destination}")
 
     print("\nDatabase access: None")
     print("Shell execution: None")
