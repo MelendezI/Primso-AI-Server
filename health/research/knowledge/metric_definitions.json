@@ -1,0 +1,84 @@
+{
+  "version": "1.0.0",
+  "metrics": {
+    "mae": {
+      "name": "Mean Absolute Error",
+      "unit": "mg/dL",
+      "definition": "Average absolute difference between reconstructed and reference measurements.",
+      "interpretation": "Lower values indicate smaller average reconstruction errors.",
+      "limitations": [
+        "Does not independently describe trajectory shape.",
+        "Does not describe the direction of systematic error."
+      ]
+    },
+    "rmse": {
+      "name": "Root Mean Square Error",
+      "unit": "mg/dL",
+      "definition": "Square root of the mean squared reconstruction errors.",
+      "interpretation": "Penalizes larger errors more strongly than MAE."
+    },
+    "bias": {
+      "name": "Mean Signed Error",
+      "unit": "mg/dL",
+      "definition": "Average reconstructed value minus reference value.",
+      "interpretation": "Negative values indicate average underestimation. Positive values indicate average overestimation.",
+      "limitations": [
+        "Positive and negative errors can cancel."
+      ]
+    },
+    "peak_error": {
+      "name": "Peak Error",
+      "unit": "mg/dL",
+      "definition": "Difference between reconstructed and reference maximum values within an episode.",
+      "limitations": [
+        "Peak accuracy does not establish trajectory accuracy.",
+        "Mean absolute peak error and signed peak error are distinct."
+      ]
+    },
+    "candidate_coverage": {
+      "name": "Candidate Coverage",
+      "unit": "percent",
+      "definition": "Percentage of hidden reference measurements falling between the lowest and highest candidate predictions.",
+      "aggregation": "Mean of episode-level coverage percentages.",
+      "limitations": [
+        "Does not measure agreement between models.",
+        "Does not establish statistical confidence.",
+        "Candidate boundaries are not calibrated prediction intervals."
+      ]
+    },
+    "model_spread": {
+      "name": "Model Spread",
+      "unit": "mg/dL",
+      "definition": "Difference between the maximum and minimum candidate estimates.",
+      "limitations": [
+        "Low disagreement does not establish accuracy.",
+        "Related models can share systematic errors."
+      ]
+    },
+    "correlation": {
+      "name": "Pearson Correlation",
+      "unit": "dimensionless",
+      "definition": "Measurement of linear association between two variables, ranging from negative one to positive one.",
+      "limitations": [
+        "Correlation does not establish causation.",
+        "A positive spread-error correlation means larger disagreement tends to accompany larger error.",
+        "Small samples limit the reliability of interpretation."
+      ]
+    },
+    "area_error": {
+      "name": "Area Error",
+      "unit": "mg/dL-minutes",
+      "definition": "Difference between reconstructed and reference trapezoidal areas above the experimental ceiling over the hidden timestamp span.",
+      "limitations": [
+        "Represents an approximation.",
+        "Not a clinical treatment metric."
+      ]
+    }
+  },
+  "research_rules": [
+    "Do not compare different error metrics as though they measure identical properties.",
+    "Do not claim statistical significance without a supporting statistical test.",
+    "Distinguish established research priorities from newly proposed hypotheses.",
+    "Do not interpret reconstructed information as observed information."
+  ]
+}

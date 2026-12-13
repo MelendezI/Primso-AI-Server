@@ -52,3 +52,5 @@ audit-reports/
 .idea/
 .DS_Store
 Thumbs.db
+
+/health/research/enrich_research_catalog.py
