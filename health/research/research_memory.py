@@ -53,3 +53,68 @@ def save_session(model, package, interpretation):
     destination.chmod(0o600)
 
     return destination
+
+
+def verify_session(record):
+
+    encoded = json.dumps(
+        record["evidence_package"],
+        sort_keys=True
+    ).encode("utf-8")
+
+    calculated = hashlib.sha256(
+        encoded
+    ).hexdigest()
+
+    return calculated == record["evidence_sha256"]
+
+
+def list_sessions(experiment_id=None, limit=20):
+
+    if not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ValueError("Invalid session limit.")
+
+    results = []
+
+    for path in ROOT.glob("*.json"):
+
+        record = json.loads(
+            path.read_text(encoding="utf-8")
+        )
+
+        if experiment_id is not None:
+            if record["experiment_id"] != experiment_id:
+                continue
+
+        results.append({
+            "session_id": record["session_id"],
+            "created_at": record["created_at"],
+            "model": record["model"],
+            "experiment_id": record["experiment_id"],
+            "classification": record["classification"],
+            "review_status": record["review_status"],
+            "evidence_integrity": verify_session(record)
+        })
+
+    results.sort(
+        key=lambda row: row["created_at"],
+        reverse=True
+    )
+
+    return results[:limit]
+
+
+def get_session(session_id):
+
+    identifier = str(uuid.UUID(session_id))
+
+    path = ROOT / f"{identifier}.json"
+
+    record = json.loads(
+        path.read_text(encoding="utf-8")
+    )
+
+    if not verify_session(record):
+        raise ValueError("Evidence integrity check failed.")
+
+    return record

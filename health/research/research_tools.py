@@ -118,14 +118,14 @@ def execute_tool(name, arguments):
 
     expected = (
         {"experiment_id"}
-        if name == "get_experiment"
+        if name in ("get_experiment", "list_research_sessions")
         else set()
     )
 
     if set(arguments) != expected:
         return {"error": "Unexpected arguments"}
 
-    if name == "get_experiment":
+    if name in ("get_experiment", "list_research_sessions"):
         if not isinstance(arguments["experiment_id"], str):
             return {"error": "Invalid experiment identifier"}
 
@@ -155,5 +155,33 @@ TOOLS.append(
         "Retrieve mathematical metric definitions and "
         "scientific interpretation rules before analyzing "
         "experimental statistics."
+    )
+)
+
+
+def list_research_sessions(experiment_id):
+
+    from research_memory import list_sessions
+
+    return list_sessions(
+        experiment_id=experiment_id,
+        limit=20
+    )
+
+
+FUNCTIONS["list_research_sessions"] = list_research_sessions
+
+TOOLS.append(
+    define_tool(
+        "list_research_sessions",
+        "Discover previous AI research investigations. "
+        "Session records are unreviewed interpretations, "
+        "not established scientific findings.",
+        {
+            "experiment_id": {
+                "type": "string",
+                "description": "Research experiment identifier"
+            }
+        }
     )
 )
