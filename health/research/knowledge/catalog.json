@@ -1,0 +1,60 @@
+{
+  "project": "Prismo Health Intelligence",
+  "research_domain": "Dark Data Analytics",
+  "catalog_version": "1.0.0",
+  "status": "experimental",
+  "principles": {
+    "observations_are_immutable": true,
+    "synthetic_data_is_separate": true,
+    "model_agreement_is_not_confidence": true,
+    "independent_validation_required": true,
+    "medical_use_permitted": false
+  },
+  "experiments": [
+    {
+      "id": "DD-EXP-001",
+      "name": "Baseline Reconstruction",
+      "status": "completed",
+      "finding": "Cubic Hermite reconstruction improved accuracy compared with a flat artificial ceiling."
+    },
+    {
+      "id": "DD-EXP-002",
+      "name": "Context Optimization",
+      "status": "completed",
+      "finding": "Shorter context windows demonstrated improved performance in the initial comparison.",
+      "limitation": "Earlier eligibility requirements permitted some above-ceiling context values."
+    },
+    {
+      "id": "DD-EXP-003",
+      "name": "Adjustable Trajectory Modeling",
+      "status": "completed",
+      "finding": "Different model configurations perform better under different evaluation objectives."
+    },
+    {
+      "id": "DD-EXP-004",
+      "name": "Automated Parameter Optimization",
+      "status": "completed",
+      "finding": "The optimized development configuration did not consistently outperform simpler models on the separate evaluation subset."
+    },
+    {
+      "id": "DD-EXP-005",
+      "name": "Model Behavior Analysis",
+      "status": "completed",
+      "finding": "Interval duration appears relevant to reconstruction performance."
+    },
+    {
+      "id": "DD-EXP-006",
+      "name": "Model Agreement Analysis",
+      "status": "completed",
+      "finding": "Closely agreeing mathematical models can still produce inaccurate reconstructions."
+    }
+  ],
+  "limitations": [
+    "Small previously explored research dataset",
+    "Artificial censoring is not equivalent to actual device censoring",
+    "Independent validation remains outstanding",
+    "Statistical uncertainty intervals are not established",
+    "Source timezone remains unverified",
+    "Medical decisions and device control are prohibited"
+  ]
+}
